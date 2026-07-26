@@ -23,7 +23,7 @@ export default function ClientHome() {
   };
 
   return (
-    <div>
+    <div className="selector-page">
 
       {/* HEADER */}
       <div className="header">

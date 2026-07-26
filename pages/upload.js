@@ -11,7 +11,7 @@ export default function Upload() {
   const [projectId, setProjectId] = useState("");
 
   const [category, setCategory] = useState("daily-updates");
-
+  const [uploadDate, setUploadDate] = useState("");
 
   const [mainCategory, setMainCategory] = useState("");
   const [subCategory, setSubCategory] = useState("");
@@ -51,6 +51,7 @@ const logout = () => {
   setFiles([]);
   setProjectId("");
   setCategory("daily-updates");
+  setUploadDate("");
   setMainCategory("");
   setSubCategory("");
 
@@ -96,7 +97,7 @@ const logout = () => {
           async () => {
             const url = await getDownloadURL(uploadTask.snapshot.ref);
 
-            await addDoc(collection(db, "updates"), {
+            const updatePayload = {
               projectId,
               category,
               mainCategory:
@@ -110,7 +111,10 @@ const logout = () => {
               fileType: file.type,
               fileName: file.name,
               createdAt: new Date(),
-            });
+              ...(uploadDate ? { showOnDate: uploadDate } : {}),
+            };
+
+            await addDoc(collection(db, "updates"), updatePayload);
 
             resolve();
           }
@@ -175,6 +179,17 @@ const logout = () => {
           <option value="daily-updates">Daily Updates</option>
           <option value="project-details">Project Details</option>
         </select>
+
+        {/* 🔥 UPLOAD DATE (optional scheduling) */}
+        <label style={{ marginTop: 8, display: "block", color: "#cbd5e1" }}>
+          Schedule to show on date (optional)
+          <input
+            type="date"
+            value={uploadDate}
+            onChange={(e) => setUploadDate(e.target.value)}
+            style={{ marginLeft: 8, padding: 8, borderRadius: 8, border: "1px solid #333", background: "#0b0b0b", color: "white" }}
+          />
+        </label>
 
         {/* 🔥 PROJECT DETAILS EXTRA */}
         {category === "project-details" && (

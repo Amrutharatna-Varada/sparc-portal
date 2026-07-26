@@ -7,10 +7,9 @@ export default function PdfViewer() {
   if (!url) return null;
 
   return (
-    <div style={{ height: "100vh" }}>
+    <div className="pdf-viewer-page">
       <button
         className="btn"
-        style={{ margin: 10 }}
         onClick={() => router.back()}
       >
         Back
@@ -18,7 +17,7 @@ export default function PdfViewer() {
 
       <iframe
         src={`https://docs.google.com/gview?url=${url}&embedded=true`}
-        style={{ width: "100%", height: "90%", border: "none" }}
+        title="Document preview"
       />
     </div>
   );

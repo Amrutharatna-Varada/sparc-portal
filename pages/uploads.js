@@ -28,7 +28,7 @@ export default function Uploads() {
     });
 
     const router = useRouter();
-    const perPage = 12;
+    const perPage = 15;
 
     useEffect(() => {
         fetchUploads();
@@ -49,6 +49,7 @@ export default function Uploads() {
     const handleDelete = async (id) => {
         if (!confirm("Delete this file?")) return;
         await deleteDoc(doc(db, "updates", id));
+        setPage(1);
         fetchUploads();
     };
 
@@ -168,6 +169,9 @@ export default function Uploads() {
         (page - 1) * perPage,
         page * perPage
     );
+    const totalPages = Math.max(1, Math.ceil(sortedData.length / perPage));
+    const firstVisibleUpload = sortedData.length === 0 ? 0 : (page - 1) * perPage + 1;
+    const lastVisibleUpload = Math.min(page * perPage, sortedData.length);
 
     const clearFilters = () => {
         setProjectFilter("");
@@ -178,7 +182,7 @@ export default function Uploads() {
     };
 
     return (
-        <div>
+        <div className="uploads-page">
 
             {/* HEADER */}
             <div className="header">
@@ -208,7 +212,10 @@ export default function Uploads() {
             <div className="filters">
 
                 {/* Project Dropdown */}
-                <select onChange={(e) => setProjectFilter(e.target.value)}>
+                <select onChange={(e) => {
+                    setProjectFilter(e.target.value);
+                    setPage(1);
+                }}>
                     <option value="">All Projects</option>
                     {[...new Set(uploads.map(u => u.projectId))].map(p => (
                         <option key={p}>{p}</option>
@@ -219,21 +226,30 @@ export default function Uploads() {
                 <div className="chips">
                     <button
                         className={category === "all" ? "active" : ""}
-                        onClick={() => setCategory("all")}
+                        onClick={() => {
+                            setCategory("all");
+                            setPage(1);
+                        }}
                     >
                         All
                     </button>
 
                     <button
                         className={category === "daily-updates" ? "active" : ""}
-                        onClick={() => setCategory("daily-updates")}
+                        onClick={() => {
+                            setCategory("daily-updates");
+                            setPage(1);
+                        }}
                     >
                         Daily Updates
                     </button>
 
                     <button
                         className={category === "project-details" ? "active" : ""}
-                        onClick={() => setCategory("project-details")}
+                        onClick={() => {
+                            setCategory("project-details");
+                            setPage(1);
+                        }}
                     >
                         Project Details
                     </button>
@@ -242,28 +258,40 @@ export default function Uploads() {
                 <div className="chips">
                     <button
                         className={fileTypeFilter === "all" ? "active" : ""}
-                        onClick={() => setFileTypeFilter("all")}
+                        onClick={() => {
+                            setFileTypeFilter("all");
+                            setPage(1);
+                        }}
                     >
                         All Types
                     </button>
 
                     <button
                         className={fileTypeFilter === "image" ? "active" : ""}
-                        onClick={() => setFileTypeFilter("image")}
+                        onClick={() => {
+                            setFileTypeFilter("image");
+                            setPage(1);
+                        }}
                     >
                         Images
                     </button>
 
                     <button
                         className={fileTypeFilter === "pdf" ? "active" : ""}
-                        onClick={() => setFileTypeFilter("pdf")}
+                        onClick={() => {
+                            setFileTypeFilter("pdf");
+                            setPage(1);
+                        }}
                     >
                         PDF
                     </button>
 
                     <button
                         className={fileTypeFilter === "doc" ? "active" : ""}
-                        onClick={() => setFileTypeFilter("doc")}
+                        onClick={() => {
+                            setFileTypeFilter("doc");
+                            setPage(1);
+                        }}
                     >
                         DOCX
                     </button>
@@ -271,7 +299,10 @@ export default function Uploads() {
 
                 <button
                     className={sortConfig.key === "createdAt" ? "active" : ""}
-                    onClick={() => handleSort("createdAt")}
+                    onClick={() => {
+                        handleSort("createdAt");
+                        setPage(1);
+                    }}
                 >
                     Date {sortConfig.key === "createdAt" && (sortConfig.direction === "asc" ? "↑" : "↓")}
                 </button>
@@ -283,7 +314,10 @@ export default function Uploads() {
                 <input
                     type="date"
                     value={selectedDate}
-                    onChange={(e) => setSelectedDate(e.target.value)}
+                    onChange={(e) => {
+                        setSelectedDate(e.target.value);
+                        setPage(1);
+                    }}
                 />
 
                 {/* Clear date */}
@@ -393,19 +427,28 @@ export default function Uploads() {
             </div>
 
             {/* PAGINATION */}
-            <div className="pagination">
-                <button disabled={page === 1} onClick={() => setPage(page - 1)}>
-                    Prev
-                </button>
-
-                <span>Page {page}</span>
-
-                <button
-                    disabled={page * perPage >= filtered.length}
-                    onClick={() => setPage(page + 1)}
-                >
-                    Next
-                </button>
+            <div className="pagination" aria-label="Uploads pagination">
+                <p className="pagination-summary">
+                    Showing <strong>{firstVisibleUpload}–{lastVisibleUpload}</strong> of <strong>{sortedData.length}</strong> uploads
+                </p>
+                <div className="pagination-controls">
+                    <button disabled={page === 1} onClick={() => setPage(1)}>
+                        First
+                    </button>
+                    <button disabled={page === 1} onClick={() => setPage((currentPage) => currentPage - 1)}>
+                        Previous
+                    </button>
+                    <span className="pagination-page">Page {page} of {totalPages}</span>
+                    <button
+                        disabled={page === totalPages}
+                        onClick={() => setPage((currentPage) => currentPage + 1)}
+                    >
+                        Next
+                    </button>
+                    <button disabled={page === totalPages} onClick={() => setPage(totalPages)}>
+                        Last
+                    </button>
+                </div>
             </div>
 
             {/* PREVIEW MODAL */}

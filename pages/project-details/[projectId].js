@@ -7,6 +7,8 @@ import {
   where,
   getDocs,
   orderBy,
+  getDoc,
+  doc,
 } from "firebase/firestore";
 import { signOut } from "firebase/auth";
 
@@ -15,12 +17,16 @@ export default function ProjectDetails() {
   const { projectId } = router.query;
 
   const [files, setFiles] = useState([]);
-  const [view, setView] = useState("root"); // root | drawings | folder | agreement
+  const [payments, setPayments] = useState([]);
+  const [projectBudget, setProjectBudget] = useState(0);
+  const [view, setView] = useState("root"); // root | drawings | folder | agreement | payments
   const [selectedFolder, setSelectedFolder] = useState(null);
 
   useEffect(() => {
     if (!projectId) return;
     fetchFiles();
+    fetchPayments();
+    fetchProject();
   }, [projectId]);
 
   const fetchFiles = async () => {
@@ -33,6 +39,37 @@ export default function ProjectDetails() {
 
     const snap = await getDocs(q);
     setFiles(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  };
+
+  const fetchPayments = async () => {
+    const paymentsQuery = query(
+      collection(db, "payments"),
+      where("projectId", "==", projectId)
+    );
+
+    const paymentsSnap = await getDocs(paymentsQuery);
+    const paymentData = paymentsSnap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => {
+        const dateA = a.paymentDate?.seconds
+          ? a.paymentDate.seconds * 1000
+          : new Date(a.paymentDate || "").getTime();
+        const dateB = b.paymentDate?.seconds
+          ? b.paymentDate.seconds * 1000
+          : new Date(b.paymentDate || "").getTime();
+        return dateB - dateA;
+      });
+
+    setPayments(paymentData);
+  };
+
+  const fetchProject = async () => {
+    const projectDoc = await getDoc(doc(db, "projects", projectId));
+    if (projectDoc.exists()) {
+      setProjectBudget(projectDoc.data().budget || 0);
+    } else {
+      setProjectBudget(0);
+    }
   };
 
   const logout = () => {
@@ -92,6 +129,13 @@ export default function ProjectDetails() {
     if (view === "agreement") {
       items.push({
         label: "Agreement",
+        action: null
+      });
+    }
+
+    if (view === "payments") {
+      items.push({
+        label: "Payments",
         action: null
       });
     }
@@ -159,6 +203,59 @@ export default function ProjectDetails() {
             📁 Drawings
           </div>
 
+          <div className="details-card" onClick={() => setView("payments")}>
+            💰 Payments
+          </div>
+
+        </div>
+      )}
+
+      {/* PAYMENT DETAILS */}
+      {view === "payments" && (
+        <div>
+          <div className="summary-grid">
+            <div className="details-card">
+              <h4>Total Paid</h4>
+              <p>₹{payments.reduce((sum, payment) => sum + Number(payment.amountPaid || 0), 0).toLocaleString()}</p>
+            </div>
+            <div className="details-card">
+              <h4>Payments</h4>
+              <p>{payments.length}</p>
+            </div>
+            <div className="details-card">
+              <h4>Budget</h4>
+              <p>₹{Number(projectBudget).toLocaleString()}</p>
+            </div>
+          </div>
+
+          <div className="payment-list">
+            {payments.length > 0 ? (
+              <div className="details-grid">
+                {payments.map((payment) => (
+                  <div key={payment.id} className="details-card">
+                    <div className="card-top">
+                      <h4>{payment.milestone || "Payment"}</h4>
+                      <span className="payment-date">
+                        {typeof payment.paymentDate === "string"
+                          ? payment.paymentDate
+                          : payment.paymentDate?.seconds
+                            ? new Date(payment.paymentDate.seconds * 1000).toLocaleDateString()
+                            : "No date"}
+                      </span>
+                    </div>
+                    <p className="payment-amount">₹{Number(payment.amountPaid || 0).toLocaleString()}</p>
+                    <p className="payment-mode">{payment.paymentMode || "Bank Transfer"}</p>
+                    <p style={{ color: "#94a3b8", marginTop: "10px" }}>{payment.referenceNo || "No reference"}</p>
+                    {payment.remarks && <p style={{ color: "#94a3b8", marginTop: "8px" }}>{payment.remarks}</p>}
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="empty-state">
+                Payments will appear here once the admin records them.
+              </div>
+            )}
+          </div>
         </div>
       )}
 

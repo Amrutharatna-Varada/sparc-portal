@@ -6,7 +6,7 @@ export default function Header({ title, right }) {
     <div className="header">
 
       <div className="brand">
-        <div className="logo-box">SP</div>
+        <img src="/logo-sp.jpeg" alt="SP Logo" className="logo-img" />
         <span>SP Portal</span>
       </div>
 

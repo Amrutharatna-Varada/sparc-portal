@@ -1,5 +1,5 @@
 import { useRouter } from "next/router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { auth, db } from "../../lib/firebase";
 import {
   collection,
@@ -15,15 +15,13 @@ export default function ProjectDashboard() {
   const { projectId } = router.query;
 
   const [files, setFiles] = useState([]);
+  const [viewMonth, setViewMonth] = useState("all");
   const [isAdmin, setIsAdmin] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(null);
 
   const [touchStartX, setTouchStartX] = useState(0);
   const [touchEndX, setTouchEndX] = useState(0);
   const [loading, setLoading] = useState(true);
-
-  const isFirst = selectedIndex === 0;
-  const isLast = selectedIndex === files.length - 1;
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (user) => {
@@ -57,21 +55,21 @@ export default function ProjectDashboard() {
     if (!projectId) return;
 
     const fetchData = async () => {
-      setLoading(true)
-      const q = query(
+      setLoading(true);
+
+      // Fetch all daily-updates for the project (no date filtering)
+      const updatesQuery = query(
         collection(db, "updates"),
         where("projectId", "==", projectId),
         where("category", "==", "daily-updates"),
         orderBy("createdAt", "desc")
       );
 
-      const snap = await getDocs(q);
-      const data = snap.docs.map((doc) => ({
-        id: doc.id,
-        ...doc.data()
-      }));
+      const updatesSnap = await getDocs(updatesQuery);
 
-      setFiles(data);
+      const updateData = updatesSnap.docs.map((doc) => ({ id: doc.id, ...doc.data() }));
+
+      setFiles(updateData);
       setLoading(false);
     };
 
@@ -84,7 +82,7 @@ export default function ProjectDashboard() {
 
   const next = () => {
     setSelectedIndex((prev) =>
-      prev === files.length - 1 ? prev : prev + 1
+      prev === filesToShow.length - 1 ? prev : prev + 1
     );
   };
 
@@ -94,22 +92,36 @@ export default function ProjectDashboard() {
     );
   };
 
-  const groupFiles = () => {
+  const getFileMonthValue = (file) => {
+    if (file.showOnDate) {
+      return file.showOnDate.slice(0, 7);
+    }
+
+    if (file.createdAt) {
+      return new Date(file.createdAt.seconds * 1000)
+        .toISOString()
+        .slice(0, 7);
+    }
+
+    return null;
+  };
+
+  const groupFiles = (inputFiles = files) => {
     const monthGroups = {};
 
-    files.forEach((file) => {
-      if (!file.createdAt) return;
+    inputFiles.forEach((file) => {
+      const displayDate = file.showOnDate
+        ? new Date(`${file.showOnDate}T00:00:00`)
+        : new Date(file.createdAt.seconds * 1000);
 
-      const date = new Date(file.createdAt.seconds * 1000);
+      if (!displayDate) return;
 
-      // 🔥 Month label
-      const monthKey = date.toLocaleString("default", {
+      const monthKey = displayDate.toLocaleString("default", {
         month: "long",
         year: "numeric",
       });
 
-      // 🔥 Day label
-      const dayKey = date.toLocaleDateString("en-IN", {
+      const dayKey = displayDate.toLocaleDateString("en-IN", {
         day: "numeric",
         month: "short",
       });
@@ -128,7 +140,33 @@ export default function ProjectDashboard() {
     return monthGroups;
   };
 
-  const groupedFiles = groupFiles();
+  const monthOptions = useMemo(() => {
+    const months = new Map();
+
+    files.forEach((file) => {
+      const monthValue = getFileMonthValue(file);
+      if (!monthValue) return;
+
+      const monthLabel = new Date(`${monthValue}-01T00:00:00`).toLocaleString("default", {
+        month: "long",
+        year: "numeric",
+      });
+
+      months.set(monthValue, monthLabel);
+    });
+
+    return Array.from(months.entries()).sort(([a], [b]) => (a < b ? 1 : -1));
+  }, [files]);
+
+  const filesToShow = files.filter((file) => {
+    const monthValue = getFileMonthValue(file);
+    return viewMonth === "all" || monthValue === viewMonth;
+  });
+
+  const groupedFiles = groupFiles(filesToShow);
+
+  const isFirst = selectedIndex === 0;
+  const isLast = selectedIndex === filesToShow.length - 1;
 
   // 👉 Swipe handlers
   const handleTouchStart = (e) => {
@@ -178,13 +216,41 @@ export default function ProjectDashboard() {
             Project Details
           </button>
 
+          {/* Payments button removed */}
+
           <button className="btn-outline" onClick={logout}>
             Logout
           </button>
         </div>
       </div>
 
-      <h2 className="title">{projectId} Updates</h2>
+<div className="dashboard-header-row">
+        <h2 className="title">{projectId} Updates</h2>
+
+        <div className="dashboard-filter-row">
+          <select value={viewMonth} onChange={(e) => setViewMonth(e.target.value)}>
+            <option value="all">All months</option>
+            {monthOptions.map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+
+          <button
+            className="btn-outline"
+            onClick={() => setViewMonth("all")}
+          >
+            Reset month
+          </button>
+        </div>
+
+        {viewMonth !== "all" && (
+          <div className="filter-status">
+            <span>Month = {monthOptions.find(([value]) => value === viewMonth)?.[1] || viewMonth}</span>
+          </div>
+        )}
+      </div>
 
       {loading && (
         <div className="dashboard-grid">
@@ -213,7 +279,7 @@ export default function ProjectDashboard() {
 
               <div className="grid">
                 {items.map((item) => {
-                  const index = files.indexOf(item);
+                  const index = filesToShow.indexOf(item);
                   const isVideo = item.fileUrl?.includes(".mp4");
 
                   return (
@@ -240,16 +306,16 @@ export default function ProjectDashboard() {
         </div>
       ))}
 
-      {!loading && files.length === 0 && (
+      {!loading && filesToShow.length === 0 && (
         <div className="empty-state">
           <div className="empty-icon">📁</div>
-          <h3>No updates yet</h3>
-          <p>Project updates will appear here once uploaded</p>
+          <h3>No updates match the selected filters</h3>
+          <p>Choose a different month or date, or reset to show all uploads.</p>
         </div>
       )}
 
       {/* MODAL (UNCHANGED) */}
-      {selectedIndex !== null && files[selectedIndex] && (
+      {selectedIndex !== null && filesToShow[selectedIndex] && (
         <div
           className="modal"
           onClick={() => setSelectedIndex(null)}
@@ -265,10 +331,10 @@ export default function ProjectDashboard() {
               <button className="nav left" onClick={prev}>‹</button>
             )}
 
-            {files[selectedIndex]?.fileUrl?.includes(".mp4") ? (
-              <video src={files[selectedIndex]?.fileUrl} controls autoPlay />
+            {filesToShow[selectedIndex]?.fileUrl?.includes(".mp4") ? (
+              <video src={filesToShow[selectedIndex]?.fileUrl} controls autoPlay />
             ) : (
-              <img src={files[selectedIndex]?.fileUrl} />
+              <img src={filesToShow[selectedIndex]?.fileUrl} />
             )}
 
             {!isLast && (

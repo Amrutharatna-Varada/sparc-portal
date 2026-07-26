@@ -8,25 +8,25 @@ import { useEffect, useState } from "react";
 export default function Admin() {
   const router = useRouter();
   useEffect(() => {
-  const unsub = onAuthStateChanged(auth, async (user) => {
-    if (!user) return router.push("/");
+    const unsub = onAuthStateChanged(auth, async (user) => {
+      if (!user) return router.push("/");
 
-    const q = query(
-      collection(db, "users"),
-      where("email", "==", user.email)
-    );
+      const q = query(
+        collection(db, "users"),
+        where("email", "==", user.email)
+      );
 
-    const snap = await getDocs(q);
+      const snap = await getDocs(q);
 
-    if (snap.empty || snap.docs[0].data().role !== "admin") {
-      router.push("/");
-    }
-  });
+      if (snap.empty || snap.docs[0].data().role !== "admin") {
+        router.push("/");
+      }
+    });
 
-  return () => unsub();
-}, []);
+    return () => unsub();
+  }, []);
 
-const logout = () => {
+  const logout = () => {
     signOut(auth)
     router.push("/login");
   };
@@ -34,17 +34,19 @@ const logout = () => {
   return (
     <div className="admin-container">
 
-      <div className="admin-header">
+      <div className="header">
         <div className="brand">
           <div className="logo-wrapper">
-  <img src="/logo-sp.jpeg" className="logo-img" />
-</div>
+            <img src="/logo-sp.jpeg" className="logo-img" />
+          </div>
           <span className="brand-title">SP Portal</span>
         </div>
 
-        <button className="btn-outline" onClick={logout}>
-          Logout
-        </button>
+        <div className="header-actions">
+          <button className="btn" onClick={logout}>
+            Logout
+          </button>
+        </div>
       </div>
 
       <div className="admin-grid">
@@ -62,11 +64,15 @@ const logout = () => {
         </div>
 
         <div className="admin-card" onClick={() => router.push("/dashboard-selector")}>
-            📊
+          📊
           <h3>View Client Dashboard</h3>
           <p>Access project dashboards</p>
         </div>
-
+        <div className="admin-card" onClick={() => router.push("/payments")}> 
+          💰
+          <h3>Payments</h3>
+          <p>Client payment summaries</p>
+        </div>
       </div>
     </div>
   );
