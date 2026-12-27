@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useRouter } from "next/router";
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { auth, db, isFirebaseConfigured } from "../lib/firebase";
-import { doc, getDoc } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, where } from "firebase/firestore";
 import { Eye, EyeOff } from "lucide-react";
 
 function getAuthErrorMessage(err) {
@@ -95,7 +95,18 @@ export default function Login() {
       let userDoc;
 
       try {
-        userDoc = await getDoc(doc(db, "users", userCred.user.uid));
+        const profileQuery = query(
+          collection(db, "users"),
+          where("email", "==", userCred.user.email)
+        );
+        const profileSnapshot = await getDocs(profileQuery);
+
+        if (!profileSnapshot.empty) {
+          userDoc = profileSnapshot.docs[0];
+        } else {
+          // Support deployments where the document ID is the Firebase UID.
+          userDoc = await getDoc(doc(db, "users", userCred.user.uid));
+        }
       } catch (err) {
         console.error("Firebase profile lookup failed:", err?.code || err);
         showError(getProfileErrorMessage(err));
