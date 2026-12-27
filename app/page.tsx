@@ -11,8 +11,10 @@ export default function Home() {
   useEffect(() => {
     const logoutAndRedirect = async () => {
       try {
-        await signOut(auth); // 🔥 force logout
-      } catch (err) {
+        if (auth) {
+          await signOut(auth); // 🔥 force logout
+        }
+      } catch {
         console.log("Already logged out");
       }
 
@@ -20,7 +22,7 @@ export default function Home() {
     };
 
     logoutAndRedirect();
-  }, []);
+  }, [router]);
 
   return null;
 }
